@@ -43,7 +43,7 @@ public final class WorkbookValidator {
             DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
 
     public FileReport validate(String fileName, Workbook workbook) {
-        DetectedTable detected = detect(workbook);
+        DetectedTable detected = detect(fileName, workbook);
         if (detected == null) {
             return new FileReport(
                     fileName,
@@ -599,7 +599,12 @@ public final class WorkbookValidator {
         return value;
     }
 
-    private DetectedTable detect(Workbook workbook) {
+    private DetectedTable detect(String fileName, Workbook workbook) {
+        TableSchema schema = schemaByFileName(fileName);
+        if (schema == null) {
+            return null;
+        }
+
         DetectedTable best = null;
         int bestScore = Integer.MIN_VALUE;
 
@@ -615,17 +620,45 @@ public final class WorkbookValidator {
                 if (headers.isEmpty()) {
                     continue;
                 }
-                for (TableSchema schema : HardcodedRules.tables()) {
-                    HeaderMatch match = match(headers, schema);
-                    if (match == null) {
-                        continue;
-                    }
-                    int score = match.matched() * 1000 - match.extra() * 10 - rowIndex;
-                    if (score > bestScore) {
-                        bestScore = score;
-                        best = new DetectedTable(schema, sheetIndex, rowIndex, headers);
-                    }
+                HeaderMatch match = match(headers, schema);
+                if (match == null) {
+                    continue;
                 }
+                int score = match.matched() * 1000 - match.extra() * 10 - rowIndex;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = new DetectedTable(schema, sheetIndex, rowIndex, headers);
+                }
+            }
+        }
+        return best;
+    }
+
+    private TableSchema schemaByFileName(String fileName) {
+        if (fileName == null) {
+            return null;
+        }
+        String base = fileName.replace('\\', '/');
+        int slash = base.lastIndexOf('/');
+        if (slash >= 0) {
+            base = base.substring(slash + 1);
+        }
+        int dot = base.lastIndexOf('.');
+        if (dot > 0) {
+            base = base.substring(0, dot);
+        }
+        base = base.trim().toLowerCase(Locale.ROOT);
+        if (base.isEmpty()) {
+            return null;
+        }
+
+        TableSchema best = null;
+        int bestLength = -1;
+        for (TableSchema schema : HardcodedRules.tables()) {
+            String name = schema.name().toLowerCase(Locale.ROOT);
+            if (base.startsWith(name) && name.length() > bestLength) {
+                best = schema;
+                bestLength = name.length();
             }
         }
         return best;
