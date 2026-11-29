@@ -116,8 +116,8 @@ export default function App() {
   return (
     <main className="page">
       <header>
-        <h1>Проверка XLSX-выгрузок</h1>
-        <p className="muted">Перетащите таблицы — таблица определится по шапке, а ошибки появятся ниже.</p>
+        <h1>Валидация таблиц XLSX</h1>
+        <p className="muted">Перетащите таблицы и найденные ошибки появятся ниже</p>
       </header>
 
       <div
@@ -136,7 +136,7 @@ export default function App() {
           onChange={(e) => { run(e.target.files); e.target.value = '' }}
         />
         <strong>{loading ? 'Проверяем…' : 'Перетащите .xlsx сюда'}</strong>
-        <span className="muted">{loading ? 'Это может занять время для больших файлов' : 'или нажмите, чтобы выбрать файлы (до 50 МБ каждый)'}</span>
+        <span className="muted">{loading ? 'Это может занять время для больших файлов' : 'или нажмите, чтобы выбрать файлы'}</span>
       </div>
 
       {error && <div className="alert">{error}</div>}
