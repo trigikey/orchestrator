@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { validateFiles } from './api'
+import TablesList from './TablesList'
 import './App.css'
 
 const STATUS = {
@@ -97,14 +98,16 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
+  const [reportDate, setReportDate] = useState('') 
+  const canUpload = Boolean(reportDate) && !loading
 
   async function run(fileList) {
     const files = [...fileList]
-    if (!files.length) return
+    if (!files.length || !reportDate) return
     setLoading(true)
     setError('')
     try {
-      setResult(await validateFiles(files))
+      setResult(await validateFiles(files, reportDate))
     } catch (e) {
       setResult(null)
       setError(e.message)
@@ -120,12 +123,24 @@ export default function App() {
         <p className="muted">Перетащите таблицы и найденные ошибки появятся ниже</p>
       </header>
 
+      <label className="date-field">
+        <span>Дата отчёта</span>
+        <input
+          type="date"
+          value={reportDate}
+          onChange={(e) => setReportDate(e.target.value)}
+          disabled={loading}
+          required
+        />
+        {!reportDate && <span className="muted small">Сначала выберите дату — после этого можно загружать файлы</span>}
+      </label>
+
       <div
-        className={`drop ${dragging ? 'drag' : ''} ${loading ? 'busy' : ''}`}
-        onClick={() => !loading && inputRef.current.click()}
+        className={`drop ${dragging ? 'drag' : ''} ${loading ? 'busy' : ''} ${!reportDate ? 'disabled' : ''}`}
+        onClick={() => canUpload && inputRef.current.click()}
         onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
         onDragLeave={() => setDragging(false)}
-        onDrop={(e) => { e.preventDefault(); setDragging(false); if (!loading) run(e.dataTransfer.files) }}
+        onDrop={(e) => { e.preventDefault(); setDragging(false); if (canUpload) run(e.dataTransfer.files) }}
       >
         <input
           ref={inputRef}
@@ -135,11 +150,17 @@ export default function App() {
           hidden
           onChange={(e) => { run(e.target.files); e.target.value = '' }}
         />
-        <strong>{loading ? 'Проверяем…' : 'Перетащите .xlsx сюда'}</strong>
-        <span className="muted">{loading ? 'Это может занять время для больших файлов' : 'или нажмите, чтобы выбрать файлы'}</span>
+        <strong>{loading ? 'Проверяем…' : reportDate ? 'Перетащите .xlsx сюда' : 'Выберите дату отчёта'}</strong>
+        <span className="muted">
+          {loading
+            ? 'Это может занять время для больших файлов'
+            : reportDate ? 'или нажмите, чтобы выбрать файлы' : 'загрузка файлов пока недоступна'}
+        </span>
       </div>
 
       {error && <div className="alert">{error}</div>}
+
+      <TablesList />
 
       {result && (
         <section className="results">
