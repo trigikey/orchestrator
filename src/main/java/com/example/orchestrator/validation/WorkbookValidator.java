@@ -34,40 +34,53 @@ import java.util.Set;
 /* проверка одной таблички */
 public final class WorkbookValidator {
 
-    private static final int HEADER_SCAN_ROWS = 25;
     private static final BigDecimal MID_EPSILON = new BigDecimal("0.000001");
-    private static final double MIN_HEADER_COVERAGE = 0.8;
-    private static final int MIN_HEADER_MATCHES = 3;
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT);
     private static final DateTimeFormatter AMORTISATION_DATE_FORMAT =
             DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
 
     public FileReport validate(String fileName, Workbook workbook) {
-        DetectedTable detected = detect(fileName, workbook);
-        if (detected == null) {
-            return new FileReport(
-                    fileName,
-                    "",
-                    false,
-                    "UNRECOGNIZED",
-                    "Не удалось определить таблицу: шапка файла не совпала ни с одной известной таблицей.",
-                    0,
-                    0,
-                    0,
-                    0,
-                    List.of(),
-                    List.of());
+        TableSchema schema = schemaByFileName(fileName);
+        if (schema == null || workbook.getNumberOfSheets() == 0) {
+            return unrecognized(fileName);
         }
-        return validateSheet(fileName, workbook, detected);
+
+        Sheet sheet = workbook.getSheetAt(0);
+        Row headerRow = sheet.getRow(0);
+        if (headerRow == null) {
+            return unrecognized(fileName);
+        }
+        List<HeaderCell> headers = readHeaderCells(headerRow);
+        if (headers.isEmpty()) {
+            return unrecognized(fileName);
+        }
+        return validateSheet(fileName, sheet, schema, headers);
     }
 
-    private FileReport validateSheet(String fileName, Workbook workbook, DetectedTable detected) {
-        Sheet sheet = workbook.getSheetAt(detected.sheetIndex());
-        TableSchema schema = detected.schema();
+    private FileReport unrecognized(String fileName) {
+        return new FileReport(
+                fileName,
+                "",
+                false,
+                "UNRECOGNIZED",
+                "Не удалось определить таблицу: шапка файла не совпала ни с одной известной таблицей.",
+                0,
+                0,
+                0,
+                0,
+                List.of(),
+                List.of());
+    }
+
+    private FileReport validateSheet(
+            String fileName,
+            Sheet sheet,
+            TableSchema schema,
+            List<HeaderCell> headers) {
         List<ColumnRule> columns = schema.columns();
 
         Map<String, Integer> headerIndexes = new LinkedHashMap<>();
-        for (HeaderCell header : detected.headers()) {
+        for (HeaderCell header : headers) {
             headerIndexes.putIfAbsent(header.normalized(), header.index());
         }
 
@@ -77,7 +90,7 @@ public final class WorkbookValidator {
         }
 
         Set<String> extraHeaders = new LinkedHashSet<>();
-        for (HeaderCell header : detected.headers()) {
+        for (HeaderCell header : headers) {
             if (!schemaHeaders.contains(header.normalized())) {
                 extraHeaders.add(header.name());
             }
@@ -102,10 +115,9 @@ public final class WorkbookValidator {
         }
 
         int rows = 0;
-        int headerRowIndex = detected.headerRowIndex();
 
         for (Row row : sheet) {
-            if (row.getRowNum() <= headerRowIndex) {
+            if (row.getRowNum() == 0) {
                 continue;
             }
 
@@ -599,41 +611,6 @@ public final class WorkbookValidator {
         return value;
     }
 
-    private DetectedTable detect(String fileName, Workbook workbook) {
-        TableSchema schema = schemaByFileName(fileName);
-        if (schema == null) {
-            return null;
-        }
-
-        DetectedTable best = null;
-        int bestScore = Integer.MIN_VALUE;
-
-        for (int sheetIndex = 0; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
-            Sheet sheet = workbook.getSheetAt(sheetIndex);
-            int lastRow = Math.min(sheet.getLastRowNum(), HEADER_SCAN_ROWS - 1);
-            for (int rowIndex = 0; rowIndex <= lastRow; rowIndex++) {
-                Row row = sheet.getRow(rowIndex);
-                if (row == null) {
-                    continue;
-                }
-                List<HeaderCell> headers = readHeaderCells(row);
-                if (headers.isEmpty()) {
-                    continue;
-                }
-                HeaderMatch match = match(headers, schema);
-                if (match == null) {
-                    continue;
-                }
-                int score = match.matched() * 1000 - match.extra() * 10 - rowIndex;
-                if (score > bestScore) {
-                    bestScore = score;
-                    best = new DetectedTable(schema, sheetIndex, rowIndex, headers);
-                }
-            }
-        }
-        return best;
-    }
-
     private TableSchema schemaByFileName(String fileName) {
         if (fileName == null) {
             return null;
@@ -662,29 +639,6 @@ public final class WorkbookValidator {
             }
         }
         return best;
-    }
-
-    private HeaderMatch match(List<HeaderCell> headers, TableSchema schema) {
-        if (headers.isEmpty() || schema.columnCount() == 0) {
-            return null;
-        }
-        int position = 0;
-        int matched = 0;
-        for (ColumnRule column : schema.columns()) {
-            String expected = normalizeHeader(column.column());
-            for (int i = position; i < headers.size(); i++) {
-                if (headers.get(i).normalized().equals(expected)) {
-                    matched++;
-                    position = i + 1;
-                    break;
-                }
-            }
-        }
-        double coverage = matched / (double) schema.columnCount();
-        if (matched < MIN_HEADER_MATCHES || coverage < MIN_HEADER_COVERAGE) {
-            return null;
-        }
-        return new HeaderMatch(matched, Math.max(0, headers.size() - matched));
     }
 
     private List<HeaderCell> readHeaderCells(Row row) {
@@ -745,16 +699,6 @@ public final class WorkbookValidator {
     }
 
     private record HeaderCell(int index, String name, String normalized) {
-    }
-
-    private record HeaderMatch(int matched, int extra) {
-    }
-
-    private record DetectedTable(
-            TableSchema schema,
-            int sheetIndex,
-            int headerRowIndex,
-            List<HeaderCell> headers) {
     }
 
     private static final class ColumnState {
