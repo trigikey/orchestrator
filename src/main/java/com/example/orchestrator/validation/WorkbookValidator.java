@@ -24,6 +24,7 @@ import java.time.format.ResolverStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,6 +35,7 @@ import java.util.Set;
 /* проверка одной таблички */
 public final class WorkbookValidator {
 
+    private static final int HEADER_SCAN_ROWS = 25;
     private static final BigDecimal MID_EPSILON = new BigDecimal("0.000001");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT);
     private static final DateTimeFormatter AMORTISATION_DATE_FORMAT =
@@ -46,15 +48,44 @@ public final class WorkbookValidator {
         }
 
         Sheet sheet = workbook.getSheetAt(0);
-        Row headerRow = sheet.getRow(0);
-        if (headerRow == null) {
+        int headerRowIndex = -1;
+        int bestScore = 0;
+        List<HeaderCell> headers = List.of();
+        int lastRow = Math.min(sheet.getLastRowNum(), HEADER_SCAN_ROWS - 1);
+        for (int rowIndex = 0; rowIndex <= lastRow; rowIndex++) {
+            Row row = sheet.getRow(rowIndex);
+            if (row == null) {
+                continue;
+            }
+            List<HeaderCell> candidate = readHeaderCells(row);
+            if (candidate.isEmpty()) {
+                continue;
+            }
+            int score = headerScore(candidate, schema);
+            if (score > bestScore) {
+                bestScore = score;
+                headerRowIndex = rowIndex;
+                headers = candidate;
+            }
+        }
+        if (headerRowIndex < 0) {
             return unrecognized(fileName);
         }
-        List<HeaderCell> headers = readHeaderCells(headerRow);
-        if (headers.isEmpty()) {
-            return unrecognized(fileName);
+        return validateSheet(fileName, sheet, schema, headers, headerRowIndex);
+    }
+
+    private int headerScore(List<HeaderCell> headers, TableSchema schema) {
+        Set<String> names = new HashSet<>();
+        for (HeaderCell header : headers) {
+            names.add(header.normalized());
         }
-        return validateSheet(fileName, sheet, schema, headers);
+        int matched = 0;
+        for (ColumnRule column : schema.columns()) {
+            if (names.contains(normalizeHeader(column.column()))) {
+                matched++;
+            }
+        }
+        return matched;
     }
 
     private FileReport unrecognized(String fileName) {
@@ -76,7 +107,8 @@ public final class WorkbookValidator {
             String fileName,
             Sheet sheet,
             TableSchema schema,
-            List<HeaderCell> headers) {
+            List<HeaderCell> headers,
+            int headerRowIndex) {
         List<ColumnRule> columns = schema.columns();
 
         Map<String, Integer> headerIndexes = new LinkedHashMap<>();
@@ -117,7 +149,7 @@ public final class WorkbookValidator {
         int rows = 0;
 
         for (Row row : sheet) {
-            if (row.getRowNum() == 0) {
+            if (row.getRowNum() <= headerRowIndex) {
                 continue;
             }
 

@@ -1,6 +1,17 @@
 spring:
   application:
     name: orchestrator
+  datasource:
+    url: jdbc:postgresql://localhost:5432/postgres
+    username: postgres
+    password: 2087
+    jpa:
+      hibernate:
+        ddl-auto: create-drop
+      show-sql: true
+    web:
+      error:
+        include-message: always
   servlet:
     multipart:
       max-file-size: 50MB

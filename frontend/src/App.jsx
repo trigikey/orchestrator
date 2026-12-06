@@ -119,8 +119,8 @@ export default function App() {
   return (
     <main className="page">
       <header>
-        <h1>Валидация таблиц XLSX</h1>
-        <p className="muted">Перетащите таблицы и найденные ошибки появятся ниже</p>
+        <h1>Оркестратор</h1>
+        <p className="muted">Перетащите таблицы .xlsx и найденные ошибки появятся ниже</p>
       </header>
 
       <label className="date-field">
@@ -132,7 +132,7 @@ export default function App() {
           disabled={loading}
           required
         />
-        {!reportDate && <span className="muted small">Сначала выберите дату — после этого можно загружать файлы</span>}
+        {!reportDate && <span className="muted small">Сначала выберите дату - после этого можно загружать файлы</span>}
       </label>
 
       <div
