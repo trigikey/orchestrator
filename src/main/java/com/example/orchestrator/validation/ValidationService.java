@@ -3,12 +3,14 @@ package com.example.orchestrator.validation;
 import com.example.orchestrator.api.dto.FileReport;
 import com.example.orchestrator.api.dto.Summary;
 import com.example.orchestrator.api.dto.ValidationResponse;
+import com.example.orchestrator.persistence.ValidationReportPersistence;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,8 +18,13 @@ import java.util.List;
 public class ValidationService {
 
     private final WorkbookValidator workbookValidator = new WorkbookValidator();
+    private final ValidationReportPersistence persistence;
 
-    public ValidationResponse validate(List<MultipartFile> files) {
+    public ValidationService(ValidationReportPersistence persistence) {
+        this.persistence = persistence;
+    }
+
+    public ValidationResponse validate(List<MultipartFile> files, LocalDate reportDate) {
         List<FileReport> reports = new ArrayList<>();
         int ok = 0;
         int withErrors = 0;
@@ -51,6 +58,7 @@ public class ValidationService {
                 failed,
                 totalIssues);
 
+        persistence.save(reportDate, reports);
         return new ValidationResponse(reports, summary);
     }
 
