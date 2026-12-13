@@ -2,15 +2,16 @@ package com.example.orchestrator.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
 
+/** Одна проверка, привязанная к дате отчёта. */
 @Entity
 @Table(
         name = "validation_process",
@@ -18,9 +19,8 @@ import java.time.LocalDate;
 public class ValidationProcess {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "process_id")
-    private Long id;
+    @Column(name = "process_id", nullable = false, updatable = false)
+    private UUID id;
 
     @Column(name = "report_date", nullable = false)
     private LocalDate reportDate;
@@ -36,7 +36,14 @@ public class ValidationProcess {
         this.createdAt = Instant.now();
     }
 
-    public Long getId() {
+    @PrePersist
+    void assignId() {
+        if (id == null) {
+            id = UUID.randomUUID();
+        }
+    }
+
+    public UUID getId() {
         return id;
     }
 
