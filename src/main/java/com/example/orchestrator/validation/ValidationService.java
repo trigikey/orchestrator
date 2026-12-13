@@ -4,15 +4,19 @@ import com.example.orchestrator.api.dto.FileReport;
 import com.example.orchestrator.api.dto.Summary;
 import com.example.orchestrator.api.dto.ValidationResponse;
 import com.example.orchestrator.persistence.ValidationReportPersistence;
+import com.example.orchestrator.rules.BusinessService;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ValidationService {
@@ -24,7 +28,11 @@ public class ValidationService {
         this.persistence = persistence;
     }
 
-    public ValidationResponse validate(List<MultipartFile> files, LocalDate reportDate) {
+    public ValidationResponse validate(
+            List<MultipartFile> files,
+            LocalDate reportDate,
+            Set<BusinessService> services) {
+        Set<String> allowedTables = BusinessService.tablesFor(services);
         List<FileReport> reports = new ArrayList<>();
         int ok = 0;
         int withErrors = 0;
@@ -34,6 +42,11 @@ public class ValidationService {
 
         for (MultipartFile file : files) {
             if (file == null || file.isEmpty()) {
+                continue;
+            }
+            String fileName = fileName(file);
+            String table = workbookValidator.tableNameByFileName(fileName);
+            if (table.isEmpty() || !allowedTables.contains(table)) {
                 continue;
             }
             FileReport report = validateFile(file);
@@ -48,6 +61,12 @@ public class ValidationService {
                     // неизвестный статус невозможен
                 }
             }
+        }
+
+        if (reports.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Ни один загруженный файл не относится к выбранным сервисам.");
         }
 
         Summary summary = new Summary(

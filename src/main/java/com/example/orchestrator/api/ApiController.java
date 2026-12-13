@@ -2,11 +2,13 @@ package com.example.orchestrator.api;
 
 import com.example.orchestrator.api.dto.HealthResponse;
 import com.example.orchestrator.api.dto.ResultsResponse;
+import com.example.orchestrator.api.dto.ServiceInfo;
 import com.example.orchestrator.api.dto.TableInfo;
 import com.example.orchestrator.api.dto.ValidationResponse;
+import com.example.orchestrator.persistence.SavedResultsService;
+import com.example.orchestrator.rules.BusinessService;
 import com.example.orchestrator.rules.HardcodedRules;
 import com.example.orchestrator.rules.TableSchema;
-import com.example.orchestrator.persistence.SavedResultsService;
 import com.example.orchestrator.validation.ValidationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -20,7 +22,9 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api")
@@ -44,6 +48,16 @@ public class ApiController {
         return HardcodedRules.tables().stream().map(this::toTableInfo).toList();
     }
 
+    @GetMapping("/services")
+    public List<ServiceInfo> services() {
+        return BusinessService.all().stream()
+                .map(service -> new ServiceInfo(
+                        service.name(),
+                        service.displayName(),
+                        service.tables()))
+                .toList();
+    }
+
     @GetMapping("/results")
     public ResultsResponse results(
             @RequestParam("reportDate")
@@ -55,14 +69,29 @@ public class ApiController {
     public ValidationResponse validate(
             @RequestParam("files") List<MultipartFile> files,
             @RequestParam("reportDate")
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate reportDate) {
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate reportDate,
+            @RequestParam("services") List<String> serviceCodes) {
         List<MultipartFile> nonEmpty = files.stream().filter(file -> file != null && !file.isEmpty()).toList();
 
         if (nonEmpty.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
 
-        return validationService.validate(nonEmpty, reportDate);
+        Set<BusinessService> services = new LinkedHashSet<>();
+        for (String code : serviceCodes) {
+            try {
+                services.add(BusinessService.fromCode(code));
+            } catch (IllegalArgumentException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+            }
+        }
+        if (services.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Нужно выбрать хотя бы один сервис проверки.");
+        }
+
+        return validationService.validate(nonEmpty, reportDate, services);
     }
 
     private TableInfo toTableInfo(TableSchema schema) {

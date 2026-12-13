@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getTables } from './api'
 
-export default function TablesList() {
+export default function TablesList({ services = [], selectedServices = [] }) {
   const [tables, setTables] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -15,11 +15,20 @@ export default function TablesList() {
     return () => { cancelled = true }
   }, [])
 
+  const allowedNames = new Set(
+    services
+      .filter((service) => selectedServices.includes(service.code))
+      .flatMap((service) => service.tables)
+  )
+  const visibleTables = allowedNames.size
+    ? tables.filter((table) => allowedNames.has(table.name))
+    : tables
+
   return (
     <details className="card tables">
       <summary>
         <strong>Поддерживаемые таблицы</strong>
-        {!loading && !error && <span className="muted">{tables.length}</span>}
+        {!loading && !error && <span className="muted">{visibleTables.length}</span>}
       </summary>
       <div className="card-body">
         {loading && <p className="muted">Загружаем список…</p>}
@@ -31,7 +40,7 @@ export default function TablesList() {
                 <tr><th>Таблица</th><th>Категория</th><th>Колонок</th><th>Пример файла</th></tr>
               </thead>
               <tbody>
-                {tables.map((t) => (
+                {visibleTables.map((t) => (
                   <tr key={t.name}>
                     <td className="mono">{t.name}</td>
                     <td>{t.category}</td>

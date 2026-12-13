@@ -643,8 +643,13 @@ public final class WorkbookValidator {
         return value;
     }
 
-    private TableSchema schemaByFileName(String fileName) {
-        if (fileName == null) {
+    /** Имя таблицы по имени файла; пустая строка, если префикс неизвестен. */
+    String tableNameByFileName(String fileName) {
+        TableSchema schema = schemaByFileName(fileName);
+        return schema == null ? "" : schema.name();
+    }
+
+    private TableSchema schemaByFileName(String fileName) {        if (fileName == null) {
             return null;
         }
         String base = fileName.replace('\\', '/');

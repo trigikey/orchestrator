@@ -23,10 +23,26 @@ export async function getTables() {
   return response.json()
 }
 
-// POST /api/validate — дата отчёта (reportDate, YYYY-MM-DD) + один или несколько XLSX в части "files"
-export async function validateFiles(files, reportDate) {
+// GET /api/services — два бизнес-сервиса и их таблицы
+export async function getServices() {
+  let response
+  try {
+    response = await fetch('/api/services')
+  } catch {
+    throw new Error(NO_CONNECTION)
+  }
+
+  if (!response.ok) {
+    throw new Error(`Не удалось загрузить список проверок: HTTP ${response.status}`)
+  }
+  return response.json()
+}
+
+// POST /api/validate — дата отчёта, выбранные сервисы и один или несколько XLSX в части "files"
+export async function validateFiles(files, reportDate, services) {
   const form = new FormData()
   form.append('reportDate', reportDate)
+  services.forEach((code) => form.append('services', code))
   files.forEach((file) => form.append('files', file))
 
   let response
@@ -37,7 +53,16 @@ export async function validateFiles(files, reportDate) {
   }
 
   if (!response.ok) {
-    throw new Error(HTTP_ERRORS[response.status] ?? `Ошибка сервера: HTTP ${response.status}`)
+    let message = HTTP_ERRORS[response.status] ?? `Ошибка сервера: HTTP ${response.status}`
+    if (response.status === 400) {
+      try {
+        const body = await response.json()
+        if (body.message) message = body.message
+      } catch {
+        // оставляем общий текст
+      }
+    }
+    throw new Error(message)
   }
   return response.json()
 }

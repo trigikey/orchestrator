@@ -47,6 +47,15 @@ td.mono { word-break: break-all; max-width: 280px; }
 .date-field { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .date-field > span:first-child { font-weight: 600; }
 .date-field input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+.services { display: flex; flex-direction: column; gap: 10px; }
+.services h2 { font-size: 20px; font-weight: 650; }
+.service-list { display: grid; gap: 10px; }
+.service { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; transition: .15s; }
+.service:hover { border-color: var(--accent); }
+.service.selected { border-color: var(--accent); background: var(--accent-bg); }
+.service input { margin-top: 4px; accent-color: var(--accent); }
+.service-text { display: flex; flex-direction: column; gap: 4px; }
+.service-text strong { font-size: 15px; line-height: 1.35; }
 .drop.disabled { cursor: not-allowed; opacity: .55; }
 .drop.disabled:hover { border-color: var(--border); background: var(--surface); }
 .tables > summary strong { font-size: 16px; }
