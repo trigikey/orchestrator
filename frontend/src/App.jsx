@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { getServices, validateFiles } from './api'
+import { getRecentDates, getServices, validateFiles } from './api'
 import TablesList from './TablesList'
 import SavedResults from './SavedResults'
+import RecentDates from './RecentDates'
+import { localTodayIso } from './date'
 import { Summary, FileCard } from './Results'
 import './App.css'
 
@@ -16,6 +18,9 @@ export default function App() {
   const [selectedServices, setSelectedServices] = useState([])
   const [servicesLoading, setServicesLoading] = useState(true)
   const [servicesError, setServicesError] = useState('')
+  const [recentDates, setRecentDates] = useState([])
+  const today = localTodayIso()
+  const visibleRecentDates = recentDates.filter((date) => date <= today)
   const canUpload = selectedServices.length > 0 && Boolean(reportDate) && !loading
 
   useEffect(() => {
@@ -24,6 +29,9 @@ export default function App() {
       .then((data) => { if (!cancelled) setServices(data) })
       .catch((e) => { if (!cancelled) setServicesError(e.message) })
       .finally(() => { if (!cancelled) setServicesLoading(false) })
+    getRecentDates()
+      .then((data) => { if (!cancelled) setRecentDates(data) })
+      .catch(() => { /* даты не критичны для загрузки */ })
     return () => { cancelled = true }
   }, [])
 
@@ -42,6 +50,10 @@ export default function App() {
     setError('')
     try {
       setResult(await validateFiles(files, reportDate, selectedServices))
+      try {
+        setRecentDates(await getRecentDates())
+      } catch {
+      }
     } catch (e) {
       setResult(null)
       setError(e.message)
@@ -53,7 +65,7 @@ export default function App() {
   const dropTitle = loading
     ? 'Проверяем…'
     : !selectedServices.length
-      ? 'Сначала выберите проверку'
+      ? 'Выберите сервисы'
       : !reportDate
         ? 'Выберите дату отчёта'
         : 'Перетащите .xlsx сюда'
@@ -66,8 +78,8 @@ export default function App() {
       </header>
 
       <section className="services">
-        <h2>Проверки</h2>
-        <p className="muted small">Выберите одну проверку или обе сразу</p>
+        <h2>Сервисы</h2>
+        <p className="muted small">Выберите один или оба сервиса для проверки</p>
 
         {servicesLoading && <p className="muted">Загружаем список проверок…</p>}
         {servicesError && <div className="alert">{servicesError}</div>}
@@ -94,7 +106,7 @@ export default function App() {
               })}
             </div>
             <p className="muted small">
-              Обрабатываются только таблицы выбранных проверок, остальные файлы игнорируются.
+              Обрабатываются только таблицы выбранных сервисов, остальные файлы игнорируются.
             </p>
           </>
         )}
@@ -105,18 +117,30 @@ export default function App() {
         <input
           type="date"
           value={reportDate}
-          onChange={(e) => setReportDate(e.target.value)}
+          max={today}
+          onChange={(e) => {
+            const value = e.target.value
+            if (value && value > today) return
+            setReportDate(value)
+          }}
           disabled={loading}
           required
         />
         {!reportDate && (
           <span className="muted small">
             {selectedServices.length
-              ? 'Теперь выберите дату отчёта'
-              : 'Сначала выберите проверку, затем дату'}
+              ? 'Выберите дату отчёта'
+              : 'Сначала выберите сервисы'}
           </span>
         )}
       </label>
+
+      <RecentDates
+        dates={visibleRecentDates}
+        selected={reportDate}
+        onSelect={setReportDate}
+        disabled={loading}
+      />
 
       <div
         className={`drop ${dragging ? 'drag' : ''} ${loading ? 'busy' : ''} ${!canUpload ? 'disabled' : ''}`}
@@ -146,7 +170,7 @@ export default function App() {
       {error && <div className="alert">{error}</div>}
 
       <TablesList services={services} selectedServices={selectedServices} />
-      <SavedResults />
+      <SavedResults recentDates={visibleRecentDates} />
 
       {result && (
         <section className="results">

@@ -4,6 +4,7 @@ import com.example.orchestrator.api.dto.FileReport;
 import com.example.orchestrator.api.dto.ResultsResponse;
 import com.example.orchestrator.api.dto.Summary;
 import com.example.orchestrator.api.dto.ValidationRun;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -31,8 +32,16 @@ public class SavedResultsService {
     }
 
     @Transactional(readOnly = true)
-    public ResultsResponse findByDate(LocalDate reportDate) {
-        List<ValidationProcess> processes =
+    public List<String> findRecentDates(int limit) {
+        return processRepository
+                .findRecentReportDates(PageRequest.of(0, limit))
+                .stream()
+                .map(LocalDate::toString)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ResultsResponse findByDate(LocalDate reportDate) {        List<ValidationProcess> processes =
                 processRepository.findByReportDateOrderByCreatedAtDescIdDesc(reportDate);
 
         List<ValidationRun> runs = new ArrayList<>(processes.size());

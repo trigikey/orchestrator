@@ -58,6 +58,11 @@ public class ApiController {
                 .toList();
     }
 
+    @GetMapping("/results/dates")
+    public List<String> resultDates() {
+        return savedResultsService.findRecentDates(10);
+    }
+
     @GetMapping("/results")
     public ResultsResponse results(
             @RequestParam("reportDate")

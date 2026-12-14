@@ -56,6 +56,11 @@ td.mono { word-break: break-all; max-width: 280px; }
 .service input { margin-top: 4px; accent-color: var(--accent); }
 .service-text { display: flex; flex-direction: column; gap: 4px; }
 .service-text strong { font-size: 15px; line-height: 1.35; }
+.recent-dates { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.date-chip { font: inherit; font-size: 13px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+.date-chip:hover { border-color: var(--accent); color: var(--accent); }
+.date-chip.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.date-chip:disabled { opacity: .55; cursor: not-allowed; }
 .drop.disabled { cursor: not-allowed; opacity: .55; }
 .drop.disabled:hover { border-color: var(--border); background: var(--surface); }
 .tables > summary strong { font-size: 16px; }

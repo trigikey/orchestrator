@@ -67,6 +67,21 @@ export async function validateFiles(files, reportDate, services) {
   return response.json()
 }
 
+// GET /api/results/dates — даты последних выгрузок
+export async function getRecentDates() {
+  let response
+  try {
+    response = await fetch('/api/results/dates')
+  } catch {
+    throw new Error(NO_CONNECTION)
+  }
+
+  if (!response.ok) {
+    throw new Error(`Не удалось загрузить даты выгрузок: HTTP ${response.status}`)
+  }
+  return response.json()
+}
+
 // GET /api/results?reportDate=YYYY-MM-DD — сохранённые результаты проверок за дату
 export async function getResults(reportDate) {
   let response
