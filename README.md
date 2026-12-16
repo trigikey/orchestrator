@@ -190,17 +190,6 @@ ColumnRule.of(
 | `GET` | `/api/results/dates` | Последние 10 дат отчетов |
 | `GET` | `/api/results?reportDate=YYYY-MM-DD` | Сохраненные запуски за дату |
 
-Пример запуска проверки:
-
-```powershell
-curl.exe -F "reportDate=2026-12-06" `
-  -F "services=BROKER_RISK_INTERNAL_METHODOLOGY" `
-  -F "services=TRADING_BOOK_INTERNAL_MODELS" `
-  -F "files=@C:\data\olb_rtscontract_202610211743.xlsx" `
-  -F "files=@C:\data\calypso_trade_202610271349.xlsx" `
-  http://localhost:8080/api/validate
-```
-
 Основные ошибки:
 
 | Код | Причина |
@@ -221,33 +210,65 @@ curl.exe -F "reportDate=2026-12-06" `
 
 Для реального использования нужны миграции (Flyway или Liquibase) и постоянная схема.
 
-## Frontend
-
-React-приложение лежит в `frontend/`:
-
-- `App.jsx` - выбор сервисов, даты и загрузка файлов;
-- `Results.jsx` - сводка и карточки файлов;
-- `SavedResults.jsx` - история запусков;
-- `TablesList.jsx` - список таблиц;
-- `api.js` - запросы к `/api`.
-
-Встроенная страница `src/main/resources/static/index.html` написана на чистом HTML/JS, умеет запускать проверку и показывает отчет, но не показывает полную историю запусков.
-
 ## Структура проекта
 
 ```
-src/main/java/com/example/orchestrator/
-├── api/            REST-контроллер и DTO
-├── config/         CORS, кодировка JSON
-├── persistence/    JPA-сущности и сохранение результатов
-├── rules/          сервисы, схемы таблиц, DSL правил
-└── validation/     чтение XLSX, проверка ячеек, разбор значений
-
-src/main/resources/
-├── application.yaml
-└── static/index.html
-
-frontend/src/       React-приложение
+orchestrator/
+├── pom.xml                                  Maven-конфигурация backend
+├── mvnw, mvnw.cmd                           Maven Wrapper
+├── start-all.bat                            Запуск backend и frontend в отдельных окнах
+├── start-backend.bat                        Запуск backend, проверка занятости порта 8080
+├── start-frontend.bat                       Установка npm-зависимостей и запуск Vite
+├── src/
+│   ├── main/
+│   │   ├── java/com/example/orchestrator/
+│   │   │   ├── OrchestratorApplication.java  Точка входа Spring Boot
+│   │   │   ├── api/
+│   │   │   │   ├── ApiController.java        REST-контроллер /api
+│   │   │   │   └── dto/                      DTO ответов API
+│   │   │   ├── config/
+│   │   │   │   ├── ApiEncodingFilter.java    UTF-8 для JSON-ответов
+│   │   │   │   └── WebConfig.java            CORS для frontend
+│   │   │   ├── persistence/
+│   │   │   │   ├── SavedResultsService.java  Чтение сохраненных запусков
+│   │   │   │   ├── ValidationProcess.java    Сущность запуска проверки
+│   │   │   │   ├── ValidationProcessRepository.java Работа с БД таблицой процессов
+│   │   │   │   ├── ValidationReportPersistence.java Сохранение отчета
+│   │   │   │   ├── ValidationResult.java     Сущность результата по файлу
+│   │   │   │   └── ValidationResultRepository.java Работа с БД таблицой результатов
+│   │   │   ├── rules/
+│   │   │   │   ├── BusinessService.java      Два бизнес-сервиса и их таблицы
+│   │   │   │   ├── ColumnRule.java           Правила колонок
+│   │   │   │   ├── HardcodedRules.java       17 схемы проверки для колонок
+│   │   │   │   └── TableSchema.java          Описание таблицы
+│   │   │   └── validation/
+│   │   │       ├── ColumnResult.java         Накопление ошибок по колонке
+│   │   │       ├── RowData.java              Доступ к значениям строки
+│   │   │       ├── ValidationService.java    Оркестрация проверки файлов
+│   │   │       ├── ValueParser.java          Разбор чисел, дат, времени, boolean
+│   │   │       └── WorkbookValidator.java    Чтение книги и проверка ячеек
+│   │   └── resources/
+│   │       ├── application.yaml              Настройки приложения
+│   │       └── static/index.html             Простая встроенная страница
+│   └── test/java/com/example/orchestrator/
+│       └── OrchestratorApplicationTests.java Тест загрузки контекста
+├── frontend/
+│   ├── package.json                          Зависимости и скрипты React
+│   ├── vite.config.js                        Порт 5173 и proxy /api -> 8080
+│   ├── index.html                            HTML-точка входа
+│   ├── .oxlintrc.json                        Настройки линтера
+│   └── src/
+│       ├── main.jsx                          Точка входа React
+│       ├── App.jsx                           Главный экран
+│       ├── api.js                            Обертка над fetch
+│       ├── Results.jsx                       Сводка и карточки файлов
+│       ├── SavedResults.jsx                  История запусков по дате
+│       ├── RecentDates.jsx                   Вывод последних дат
+│       ├── TablesList.jsx                    Справочник таблиц
+│       ├── date.js                           Локальная дата
+│       ├── App.css, index.css                Стили
+│       └── assets/                           Изображения и иконки
+└── .mvn/                                     Maven Wrapper
 ```
 
 ## Тесты и сборка
